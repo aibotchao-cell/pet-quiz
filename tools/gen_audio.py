@@ -24,44 +24,72 @@ SPEAK_TLD = "co.uk"        # 英式發音
 
 SCRIPTS = {
     "l1": [
-        ("W", "Hi Dan, it's me. Are we still meeting at the station at six?"),
-        ("M", "Hi. Could we make it half past six? I finish work late today."),
-        ("W", "Sure, half past six. Shall I get the tickets?"),
-        ("M", "Yes please. Two returns, thanks."),
-        ("W", "OK, see you there."),
+        ("W", "Hi Marco, it's Lucy. Are we still going to the match on Saturday?"),
+        ("M", "Hi Lucy. Yes, but it's not at three any more. They've moved it to half past five."),
+        ("W", "Oh no, that's late. I'm meeting my sister at seven."),
+        ("M", "You'll still have time. It's only twenty minutes from the ground to the cafe."),
+        ("W", "True. And how much are the tickets?"),
+        ("M", "Twelve pounds, but students pay eight. Bring your student card."),
+        ("W", "I will. Where shall we meet?"),
+        ("M", "Outside the north gate. The west gate is closed for building work."),
+        ("W", "Right. Shall I bring anything?"),
+        ("M", "Just a rain jacket. The forecast is awful for Saturday."),
+        ("W", "OK. See you outside the north gate at five."),
     ],
     "l2": [
-        ("W", "Excuse me, how much is this sandwich?"),
-        ("M", "Four pounds fifty. But if you buy a drink as well, it's five pounds together."),
-        ("W", "Oh, that's good. I'll have a coffee too, then."),
-        ("M", "Sure. Anything else?"),
-        ("W", "No, that's all, thanks."),
+        ("M", "Good morning. I bought these trainers here last Friday, and the zip has already broken."),
+        ("W", "I'm sorry about that. Do you have the receipt?"),
+        ("M", "Yes, here it is. I paid by card."),
+        ("W", "Thank you. We could repair them, or give you a refund. But we don't have this size in stock, so I can't exchange them today."),
+        ("M", "My daughter needs them for a school trip on Thursday."),
+        ("W", "That's a problem. A refund goes back to your card, and that usually takes three working days."),
+        ("M", "Thursday is too soon for that."),
+        ("W", "Then may I suggest the blue pair? They're the same price, and she can use them this week."),
+        ("M", "Are they the same size?"),
+        ("W", "They are. And if she doesn't like the colour, bring them back next week and we'll sort something out."),
+        ("M", "All right, we'll take the blue ones. Thanks for your help."),
     ],
     "l3": [
-        ("M", "Did you bring an umbrella?"),
-        ("W", "No, I didn't. The forecast said it would be sunny."),
-        ("M", "Well, look outside. It's pouring."),
-        ("W", "Oh no. We'll have to run to the bus stop."),
-        ("M", "Too late. We've missed it. The next one is in twenty minutes."),
+        ("M", "Excuse me, I'd like to join the library, please."),
+        ("W", "Of course. Are you a student here?"),
+        ("M", "Yes, first year. Someone told me it's free for students."),
+        ("W", "It is, but you still need two photos and your student card. The form takes about five minutes."),
+        ("M", "I don't have any photos with me."),
+        ("W", "There's a machine just by the entrance. It's three pounds for four photos."),
+        ("M", "Fine, I'll get some. Can I take books out today?"),
+        ("W", "Not until your card is ready. That takes about ten minutes after you hand in the form."),
+        ("M", "And how many books can I borrow?"),
+        ("W", "Six at a time, for three weeks. You can renew them online twice."),
+        ("M", "Good. Oh, one more thing. What time do you close?"),
+        ("W", "Six today, not eight, because there's a concert in the hall. So you'll need to hurry."),
     ],
     "l4": [
-        ("M", "Hello. I'd like to book a tennis court for Saturday, please."),
-        ("W", "Morning or afternoon?"),
-        ("M", "Morning, if possible. Around ten o'clock."),
-        ("W", "I'm afraid ten is taken. I can do half past nine, or eleven."),
-        ("M", "Half past nine is fine. How much is it?"),
-        ("W", "Eight pounds an hour. Members pay five."),
-        ("M", "I'm not a member, I'm afraid. Can I pay at the desk?"),
-        ("W", "Yes, of course. But please arrive ten minutes early. The courts get busy."),
-        ("M", "No problem. Thanks very much."),
+        ("W", "Good morning, Greenfield Summer Camp. How can I help you?"),
+        ("M", "Hello. I'm calling about the sailing course for my son. He's thirteen."),
+        ("W", "We have two courses for that age. The beginners' course runs from the fourteenth to the eighteenth of July, and the improvers' course is the week after."),
+        ("M", "He's done a little sailing already. Which would you recommend?"),
+        ("W", "If he can already steer a boat, the improvers' course is the better one for him. But he'll have to pass a short test on the first morning."),
+        ("M", "That's fine, he'd enjoy that. How much does it cost?"),
+        ("W", "Two hundred and forty pounds for the week, and that includes lunch. Wetsuits are fifteen pounds extra, or he can bring his own."),
+        ("M", "We've got a wetsuit at home, so we'll bring it."),
+        ("W", "Good. He'll also need a towel, sun cream and a pair of old trainers. Not new ones, they get completely ruined."),
+        ("M", "Understood. Is there a form to fill in?"),
+        ("W", "Yes, and it must be signed by a parent. We need it by the thirtieth of June."),
+        ("M", "Can I send it by email?"),
+        ("W", "A photo of the signed form is fine. Send it to the office address on our website."),
+        ("M", "And what time does the course start?"),
+        ("W", "Nine o'clock, but on the first day please arrive at half past eight so we can register everybody."),
+        ("M", "Half past eight. Thank you very much."),
     ],
     "l5": [
-        ("W", "Good morning, everyone. This is a message for passengers travelling to Bristol on the eight fifteen service. "
-              "Because of engineering work, this train will now leave from platform six instead of platform two. "
-              "It will also stop at Bath, which is not shown on your tickets. "
-              "Passengers with heavy luggage should use the lift next to the ticket office. "
-              "The cafe on platform six is open, and tea and coffee are free for anyone whose journey is delayed by more than thirty minutes. "
-              "We apologise for the inconvenience."),
+        ("W", "Good afternoon, and welcome to the Riverside Museum. The main gallery closes at five, but the special exhibition about dinosaurs stays open until seven on Wednesdays. "
+              "Photography is allowed, but please do not use a flash near the paintings. "
+              "Bags larger than a school bag must be left in the free lockers by the entrance, because the cloakroom is closed for repairs this week. "
+              "The cafe on the second floor is open until half past four. After that, drinks are available from the machine next to the shop. "
+              "Finally, the talk on ancient Egypt has been moved from room three to the lecture theatre, and it now begins at two fifteen instead of two o'clock."),
+        ("M", "Attention, passengers. The four forty train to Oxford is delayed by about twenty minutes because of a signal failure near Reading. "
+              "Passengers travelling to the airport should change at Oxford and take the bus from stand C, not stand A, as the notice on platform two says. "
+              "We are sorry for the delay."),
     ],
 }
 
