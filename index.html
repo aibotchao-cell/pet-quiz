@@ -874,6 +874,14 @@
       app.appendChild(b);
     });
 
+    var examBtn = el("button","menu");
+    examBtn.style.borderColor = "#4d8cff";
+    examBtn.appendChild(el("div","t","全真模擬考"));
+    examBtn.appendChild(el("div","d","依官方格式：Reading 6 parts／32 題、Listening 4 parts／25 題、Writing 2 篇"));
+    examBtn.appendChild(el("div","best","NEW — 正式考卷結構"));
+    examBtn.addEventListener("click", function(){ location.href = "exam.html"; });
+    app.appendChild(examBtn);
+
     var lab = el("label","tog");
     var cb = document.createElement("input");
     cb.type="checkbox"; cb.checked = S.shuffle;
