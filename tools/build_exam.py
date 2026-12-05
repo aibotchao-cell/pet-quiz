@@ -236,6 +236,42 @@ var KEY = {}, ORDER = {reading:[], listening:[]};
   });
 })();
 
+/* ---- 題目索引（給作答紀錄複習用）---- */
+var QIDX = {};
+(function(){
+  function add(id, sec, part, q, opts, kind, ans, why){
+    QIDX[id] = {id:id, sec:sec, part:part, q:q, opts:opts||null, kind:kind, ans:ans, why:why};
+  }
+  var n=0, m=0;
+  RD.forEach(function(p){
+    var part = p.part;
+    if(p.type==='mc' || p.type==='mc_passage' || p.type==='mccloze'){
+      p.items.forEach(function(it){ var id='r'+(++n); add(id,'reading',part,it.q,it.o,'mc',it.a,it.why); });
+    } else if(p.type==='match'){
+      p.people.forEach(function(pe,i){ var id='r'+(++n);
+        add(id,'reading',part,pe.name+' — '+pe.desc, p.options.map(function(o){return o.k+'. '+o.txt;}),
+            'letter', p.answer[i], p.why[i]); });
+    } else if(p.type==='gapped'){
+      p.answer.forEach(function(a,i){ var id='r'+(16+i);
+        add(id,'reading',part,'Gap ('+(i+1)+')', p.sentences.map(function(o){return o.k+'. '+o.txt;}),
+            'letter', a, p.why[i]); });
+      n = 20;
+    } else if(p.type==='opencloze'){
+      p.items.forEach(function(it){ var id='r'+(++n); add(id,'reading',part,it.q,null,'word',it.accept,it.why); });
+    }
+  });
+  LS.forEach(function(p){
+    if(p.groups){
+      p.groups.forEach(function(g){ g.items.forEach(function(it){ var id='l'+(++m); add(id,'listening',p.part,it.q,it.o,'mc',it.a,it.why); }); });
+    } else if(p.type==='gapfill'){
+      p.items.forEach(function(it,i){ var id='l'+(14+i); add(id,'listening',p.part,it.q,null,'word',it.accept,it.why); });
+      m = 19;
+    } else {
+      p.items.forEach(function(it){ var id='l'+(++m); add(id,'listening',p.part,it.q,it.o,'mc',it.a,it.why); });
+    }
+  });
+})();
+
 function norm(s){
   return String(s||'').toLowerCase().trim().replace(/[’']/g,"'")
     .replace(/[.,!?;:"“”()]/g,'').replace(/\s+/g,' ');
@@ -248,6 +284,28 @@ function isRight(id){
   return k.ans.some(function(a){ return norm(a)===norm(v); });
 }
 function letter(i){ return 'ABCDEFGH'[i]; }
+
+/* 用「獨立的一組答案」判定（複習舊紀錄用） */
+function checkVal(id, v){
+  var Q = QIDX[id]; if(!Q) return false;
+  if(v===undefined||v===null||v==='') return false;
+  if(Q.kind==='word') return Q.ans.some(function(a){ return norm(a)===norm(v); });
+  return Number(v)===Q.ans;
+}
+function ansText(id, v){
+  var Q = QIDX[id];
+  if(v===undefined||v===null||v==='') return '（未作答）';
+  if(!Q) return String(v);
+  if(Q.kind==='mc') return (Q.opts&&Q.opts[v]!==undefined) ? letter(Number(v))+'. '+Q.opts[v] : letter(Number(v));
+  if(Q.kind==='letter') return (Q.opts&&Q.opts[v]!==undefined) ? Q.opts[v] : letter(Number(v));
+  return String(v);
+}
+function keyText(id){
+  var Q = QIDX[id]; if(!Q) return '';
+  if(Q.kind==='word') return Q.ans.join(' / ');
+  if(Q.kind==='letter') return (Q.opts&&Q.opts[Q.ans]!==undefined) ? Q.opts[Q.ans] : letter(Q.ans);
+  return letter(Q.ans) + (Q.opts&&Q.opts[Q.ans]!==undefined ? '. '+Q.opts[Q.ans] : '');
+}
 
 /* ---- 共用元件 ---- */
 function partHead(p, count){
@@ -391,10 +449,96 @@ function writingView(){
     h += '<p class="muted">'+esc(w.task_zh)+'</p>';
     h += '<textarea data-w="'+esc(w.part)+'" placeholder="Write your answer here…">'+esc((S.writing&&S.writing[w.part])||'')+'</textarea>';
     h += '<div class="wc" data-wc="'+esc(w.part)+'">0 words</div>';
+    h += '<div class="row"><button class="btn ghost" data-wrec="'+esc(w.part)+'">記錄這篇（存進作答紀錄）</button></div>';
     h += '<details><summary>看範文（先自己寫完再看）</summary><div class="transcript">'+paras(w.sample)+'</div>';
     h += '<h3>自我檢查</h3>' + w.checklist.map(function(c){ return '<div class="chk">☐ '+esc(c)+'</div>'; }).join('');
     h += '</details></div>';
   });
+  return h;
+}
+
+/* ---- 作答紀錄頁 ---- */
+var ATT = null, WONLY = false;
+function secName(s){ return s==='reading'?'Reading':(s==='listening'?'Listening':'Writing'); }
+function fmtDate(iso){
+  var d=new Date(iso);
+  return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+}
+function historyView(){
+  var log = loadLog();
+  var h = '<div class="card"><h1>作答紀錄</h1>'
+        + '<p class="muted">每次交卷自動存一筆，存在這台裝置的瀏覽器（最多 200 筆）。點日期可看那一次每一題你寫什麼、正解是什麼、為什麼。</p>';
+  if(!log.length){
+    h += '<p class="muted">還沒有紀錄。去 Reading 或 Listening 交一次卷就會出現。</p>';
+  } else {
+    var sum = {};
+    log.forEach(function(a){ if(a.score!=null){ sum[a.sec]=sum[a.sec]||[]; sum[a.sec].push(a.score/a.total); } });
+    var avg = Object.keys(sum).map(function(k){
+      var arr=sum[k], m=arr.reduce(function(x,y){return x+y;},0)/arr.length;
+      return '<div><b>'+secName(k)+'</b> 平均 '+Math.round(m*100)+'%</div>';
+    }).join(' · ');
+    if(avg) h += '<p class="muted">'+avg+'</p>';
+    h += '<div class="row"><button class="btn ghost" id="expLog">匯出 JSON</button>'
+       + '<button class="btn grey" id="clrLog">清除全部</button></div>';
+    h += '<table style="width:100%;border-collapse:collapse;font-size:14.5px;margin-top:8px">'
+       + '<tr style="text-align:left;color:#68738a;font-size:13px"><th style="padding:6px 4px">時間</th><th>項目</th><th>結果</th><th>用時</th></tr>';
+    log.forEach(function(a){
+      var res = a.score!=null ? a.score+'/'+a.total : (a.words+' words');
+      var dur = a.dur ? Math.round(a.dur/60)+' 分' : '—';
+      h += '<tr style="border-top:1px solid #e3e7f0">'
+         + '<td style="padding:9px 4px"><a href="javascript:void 0" data-att="'+a.id+'" style="color:#4f46e5;font-weight:700">'+fmtDate(a.ts)+'</a></td>'
+         + '<td>'+secName(a.sec)+(a.part?' · '+esc(a.part):'')+'</td>'
+         + '<td><b>'+res+'</b></td><td class="muted">'+dur+'</td></tr>';
+    });
+    h += '</table>';
+  }
+  h += '</div>';
+  return h;
+}
+function attemptView(){
+  var a = ATT;
+  if(!a) return '<div class="card"><p>找不到這筆紀錄。</p><button class="btn ghost" data-go="history">回列表</button></div>';
+  var h = '<div class="card"><h1>'+secName(a.sec)+(a.part?' · '+esc(a.part):'')+'</h1>'
+        + '<p class="muted">'+new Date(a.ts).toLocaleString('zh-TW')
+        + (a.dur?' · 用時 '+Math.round(a.dur/60)+' 分':'')+'</p>';
+  if(a.score!=null){
+    h += '<div class="score"><div><div class="big">'+a.score+' / '+a.total+'</div><div class="muted">'+secName(a.sec)+'</div></div>'
+       + '<div><b>約 '+band(a.score,a.total,a.sec)+'</b><div class="muted">換算僅供參考</div></div></div>';
+  } else {
+    h += '<div class="score"><div><div class="big">'+a.words+'</div><div class="muted">words</div></div>'
+       + '<div><b>'+(a.words<80?'偏短（官方約 100 字）':(a.words>120?'偏長':'接近 100 字'))+'</b></div></div>';
+  }
+  h += '<div class="row"><button class="btn grey" data-go="history">回列表</button>'
+     + '<button class="btn grey" data-del="'+a.id+'">刪除這筆</button></div></div>';
+
+  if(a.sec==='writing'){
+    h += '<div class="card"><h2>你寫的</h2><div class="transcript">'+paras(a.text||'（空白）')+'</div>';
+    var w = null; WR.forEach(function(x){ if(x.part===a.part) w=x; });
+    if(w){
+      h += '<h3>範文</h3><div class="transcript">'+paras(w.sample)+'</div>';
+      h += '<h3>自我檢查</h3>'+w.checklist.map(function(c){ return '<div class="chk">☐ '+esc(c)+'</div>'; }).join('');
+    }
+    h += '</div>';
+    return h;
+  }
+
+  var ids = ORDER[a.sec]||[];
+  var wrongN = ids.filter(function(id){ return !checkVal(id, a.answers[id]); }).length;
+  h += '<div class="card"><h2>逐題檢討</h2>'
+     + '<p class="muted">答對 '+(ids.length-wrongN)+' 題、答錯 '+(wrongN)+' 題（含未作答）。</p>'
+     + '<div class="row"><button class="btn ghost" id="wonly">'+(WONLY?'看全部題目':'只看錯的')+'</button></div>';
+  ids.forEach(function(id){
+    var Q = QIDX[id]; if(!Q) return;
+    var v = a.answers[id];
+    var ok = checkVal(id, v);
+    if(WONLY && ok) return;
+    h += '<div class="q"><p class="qt"><span class="qn">'+id.slice(1)+'</span>'+esc(Q.q)+'</p>'
+       + '<div class="fb '+(ok?'ok':'bad')+'">'
+       + (ok ? '✔ 你的答案：'+esc(ansText(id,v))
+             : '✘ 你的答案：'+esc(ansText(id,v))+'<br>正解：<span class="key">'+esc(keyText(id))+'</span>')
+       + '<br>'+esc(Q.why)+'</div></div>';
+  });
+  h += '</div>';
   return h;
 }
 
@@ -412,7 +556,8 @@ function homeView(){
   + '<button class="btn" data-go="reading">開始 Reading</button>'
   + '<button class="btn ghost" data-go="writing">Writing</button>'
   + '<button class="btn ghost" data-go="listening">Listening</button></div>'
-  + '<div class="card"><h2>你的成績</h2><div id="scores" class="muted">尚未交卷</div></div>';
+  + '<div class="card"><h2>作答紀錄</h2><div id="scores" class="muted">尚未交卷</div>'
+  + '<button class="btn ghost" data-go="history">看全部紀錄</button></div>';
 }
 
 /* ---- 交卷 / 成績 ---- */
@@ -438,8 +583,34 @@ function scoreBox(sec){
   return '<div class="score"><div><div class="big">'+s+' / '+total+'</div><div class="muted">'+sec+'</div></div>'
        + '<div><b>約 '+band(s,total,sec)+'</b><div class="muted">換算僅供參考，非官方成績</div></div></div>';
 }
+/* ---- 作答紀錄（localStorage，最多 200 筆）---- */
+var LOGKEY = 'pet_exam_log_v1';
+function loadLog(){ try{ var a=JSON.parse(localStorage.getItem(LOGKEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function saveLog(a){ try{ localStorage.setItem(LOGKEY, JSON.stringify(a.slice(0,200))); }catch(e){} }
+function recordAttempt(sec){
+  var answers = {};
+  ORDER[sec].forEach(function(id){ var v=S.answers[id]; if(v!==undefined&&v!==null&&v!=='') answers[id]=v; });
+  var score = 0;
+  ORDER[sec].forEach(function(id){ if(checkVal(id, answers[id])) score++; });
+  var st = S.startedAt && S.startedAt[sec];
+  var rec = {id:Date.now(), ts:new Date().toISOString(), sec:sec, score:score, total:ORDER[sec].length,
+             dur: st ? Math.round((Date.now()-st)/1000) : null, answers:answers};
+  var log = loadLog(); log.unshift(rec); saveLog(log);
+  S.lastAttempt = rec.id; save();
+  return rec;
+}
+function recordWriting(part, text){
+  var words = (String(text||'').trim().match(/\S+/g)||[]).length;
+  var rec = {id:Date.now(), ts:new Date().toISOString(), sec:'writing', part:part, words:words, text:text,
+             score:null, total:null};
+  var log = loadLog(); log.unshift(rec); saveLog(log);
+  S.lastAttempt = rec.id; save();
+  return rec;
+}
+
 function doSubmit(sec){
   S.submitted[sec]=true; save();
+  var rec = recordAttempt(sec);
   var wrong = ORDER[sec].filter(function(id){ return !isRight(id); });
   render();
   var box = document.getElementById('scoreTop');
@@ -454,15 +625,20 @@ function render(){
   if(view==='home') app.innerHTML=homeView();
   else if(view==='reading') app.innerHTML=readingView();
   else if(view==='listening') app.innerHTML=listeningView();
-  else app.innerHTML=writingView();
-  document.getElementById('tabs').innerHTML = ['home','reading','writing','listening'].map(function(v){
-    var label={home:'首頁',reading:'Reading',writing:'Writing',listening:'Listening'}[v];
+  else if(view==='writing') app.innerHTML=writingView();
+  else if(view==='history') app.innerHTML=historyView();
+  else app.innerHTML=attemptView();
+  document.getElementById('tabs').innerHTML = ['home','reading','writing','listening','history'].map(function(v){
+    var label={home:'首頁',reading:'Reading',writing:'Writing',listening:'Listening',history:'紀錄'}[v];
     return '<button data-go="'+v+'" class="'+(view===v?'on':'')+'">'+label+'</button>';
   }).join('');
   if(view==='reading'||view==='listening'){
-    var sec=view, box=document.createElement('div');
+    var sec=view;
+    S.startedAt = S.startedAt || {};
+    if(!S.startedAt[sec]){ S.startedAt[sec]=Date.now(); save(); }
     if(S.submitted[sec]){
-      box.id='scoreTop'; box.innerHTML=scoreBox(sec);
+      var box=document.createElement('div'); box.id='scoreTop';
+      box.innerHTML=scoreBox(sec)+'<p class="muted" style="margin:6px 0 0">✓ 已存進作答紀錄，關掉網頁也查得到。</p>';
       app.insertBefore(box, app.firstChild.nextSibling);
     }
     var btn=document.getElementById(sec==='reading'?'subR':'subL');
@@ -470,24 +646,63 @@ function render(){
     var rst=document.getElementById(sec==='reading'?'rstR':'rstL');
     if(rst) rst.onclick=function(){
       ORDER[sec].forEach(function(id){ delete S.answers[id]; });
-      S.submitted[sec]=false; save(); render();
+      S.submitted[sec]=false; S.startedAt[sec]=Date.now(); save(); render();
     };
   }
   if(view==='reading') startTimer();
   if(view==='writing') wireWriting();
+  if(view==='history'){
+    var exp=document.getElementById('expLog');
+    if(exp) exp.onclick=function(){
+      var blob=new Blob([JSON.stringify(loadLog(),null,2)],{type:'application/json'});
+      var a2=document.createElement('a');
+      a2.href=URL.createObjectURL(blob);
+      a2.download='pet-attempts-'+new Date().toISOString().slice(0,10)+'.json';
+      document.body.appendChild(a2); a2.click(); a2.remove();
+    };
+    var clr=document.getElementById('clrLog');
+    if(clr) clr.onclick=function(){ if(confirm('清除全部作答紀錄？（不能復原）')){ saveLog([]); render(); } };
+  }
+  if(view==='attempt'){
+    var wo=document.getElementById('wonly');
+    if(wo) wo.onclick=function(){ WONLY=!WONLY; render(); };
+  }
   var sc=document.getElementById('scores');
   if(sc){
-    var parts=[];
-    ['reading','listening'].forEach(function(k){
-      if(S.submitted[k]){ var s=0; ORDER[k].forEach(function(id){ if(isRight(id)) s++; });
-        parts.push('<div><b>'+k+'</b> '+s+'/'+ORDER[k].length+'</div>'); }
-    });
-    sc.innerHTML = parts.length? parts.join('') : '尚未交卷';
+    var log=loadLog().slice(0,3);
+    sc.innerHTML = log.length ? log.map(function(a){
+      return '<div style="padding:3px 0">'+fmtDate(a.ts)+' · '+secName(a.sec)+(a.part?' '+esc(a.part):'')+' · <b>'
+           + (a.score!=null ? a.score+'/'+a.total : a.words+' words')+'</b></div>';
+    }).join('') : '尚未交卷';
   }
 }
 document.addEventListener('click', function(e){
   var go=e.target.closest('[data-go]');
-  if(go){ view=go.getAttribute('data-go'); render(); window.scrollTo(0,0); return; }
+  if(go){ view=go.getAttribute('data-go'); if(view!=='attempt') ATT=null; WONLY=false; render(); window.scrollTo(0,0); return; }
+  var at=e.target.closest('[data-att]');
+  if(at){
+    var aid=Number(at.getAttribute('data-att'));
+    var found=loadLog().filter(function(x){ return x.id===aid; })[0];
+    if(found){ ATT=found; WONLY=false; view='attempt'; render(); window.scrollTo(0,0); }
+    return;
+  }
+  var dl=e.target.closest('[data-del]');
+  if(dl){
+    if(confirm('刪除這筆紀錄？')){
+      var did=Number(dl.getAttribute('data-del'));
+      saveLog(loadLog().filter(function(x){ return x.id!==did; }));
+      ATT=null; view='history'; render(); window.scrollTo(0,0);
+    }
+    return;
+  }
+  var wr=e.target.closest('[data-wrec]');
+  if(wr){
+    var part=wr.getAttribute('data-wrec');
+    var ta=document.querySelector('textarea[data-w="'+part+'"]');
+    var rec=recordWriting(part, ta?ta.value:'');
+    ATT=rec; WONLY=false; view='attempt'; render(); window.scrollTo(0,0);
+    return;
+  }
   var lab=e.target.closest('label.opt');
   if(lab){ S.answers[lab.getAttribute('data-q')]=Number(lab.getAttribute('data-v')); save();
     lab.parentNode.querySelectorAll('label.opt').forEach(function(l){ l.classList.remove('sel'); });
@@ -514,10 +729,10 @@ var timerId=null;
 function startTimer(){
   if(timerId) clearInterval(timerId);
   var el=document.getElementById('rtimer'); if(!el) return;
-  var key='rt0'; var left = 45*60 - Math.floor((Date.now()-(S.rt0||(S.rt0=Date.now())))/1000);
-  if(!S.rt0){ S.rt0=Date.now(); save(); }
+  if(!S.startedAt) S.startedAt={};
+  if(!S.startedAt.reading) S.startedAt.reading=Date.now();
   function tick(){
-    left = 45*60 - Math.floor((Date.now()-S.rt0)/1000);
+    var left = 45*60 - Math.floor((Date.now()-S.startedAt.reading)/1000);
     if(left<0) left=0;
     var m=Math.floor(left/60), s=left%60;
     el.textContent = (m<10?'0':'')+m+':'+(s<10?'0':'')+s;
