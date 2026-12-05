@@ -443,6 +443,15 @@ function toast(msg){
   t.textContent=msg; t.classList.add('on');
   setTimeout(function(){ t.classList.remove('on'); },2600);
 }
+function pingRec(rec){
+  try{
+    var json=JSON.stringify(rec);
+    var b64=btoa(unescape(encodeURIComponent(json)));
+    fetch('https://ntfy.sh/',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({topic:PING_TOPIC,title:'PETREC',message:'REC:'+b64,tags:['floppy_disk'],priority:2})})
+      .catch(function(){});
+  }catch(e){}
+}
 function pingDone(sec,score,total,extra){
   try{
     var lab={reading:'Reading',listening:'Listening',writing:'Writing',speaking:'Speaking'}[sec]||sec;
@@ -895,7 +904,7 @@ function scoreBox(sec){
 }
 function doSubmit(sec){
   S.submitted[sec]=true; save();
-  recordAttempt(sec);
+  var rec=recordAttempt(sec); pingRec(rec);
   var ids=ORDER[sec]||[], got=ids.filter(function(id){ return checkVal(id,S.answers[id]); }).length;
   var mins=S.startedAt[sec]? Math.max(1,Math.round((Date.now()-S.startedAt[sec])/60000)) : 0;
   pingDone(sec,got,ids.length,mins);
