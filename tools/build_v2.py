@@ -21,6 +21,7 @@ import bank_reading as br              # noqa: E402
 import bank_reading_b as brb           # noqa: E402
 import bank_listening as bl            # noqa: E402
 import bank_speaking as bs             # noqa: E402
+import bank_vocab as bv                # noqa: E402
 
 FORCE_AUDIO = "--audio" in sys.argv
 
@@ -72,6 +73,15 @@ def legacy_sets():
     return out
 
 
+def build_vocab():
+    out = []
+    for i, (theme, pos, d, w, zh, ex) in enumerate(bv.VOCAB_RAW, 1):
+        out.append({"id": "vc%03d" % i, "theme": theme, "pos": pos, "d": d,
+                    "w": w, "zh": [x.strip() for x in zh.split("、") if x.strip()],
+                    "ex": ex})
+    return out
+
+
 def build_bank():
     b = legacy_sets()
     b["r1"] += br.R1_ITEMS
@@ -86,6 +96,7 @@ def build_bank():
     b["l4"] += bl.L4_SETS
     b["writing"] = legacy.WRITING
     b["speaking"] = bs.SPEAKING
+    b["vocab"] = build_vocab()
     return b
 
 
@@ -271,6 +282,26 @@ var RD=BANK.r1,IDX={};
     add(s.id+'_'+i,'listening','Part 3',it.q,null,'word',it.accept,it.why); }); });
   BANK.l4.forEach(function(s){ s.items.forEach(function(it,i){
     add(s.id+'_'+i,'listening','Part 4',it.q,it.o,'mc',it.a,it.why); }); });
+
+  /* 單字：Part 1 英翻中（word）、Part 2 例句四選一（mc） */
+  function vhash(str){ var h=0; for(var i=0;i<str.length;i++){ h=(h*31+str.charCodeAt(i))>>>0; } return h; }
+  function vopts(v){
+    var rnd=mulberry32(vhash(v.id)+7);
+    var same=BANK.vocab.filter(function(x){ return x.id!==v.id && x.pos===v.pos && x.theme===v.theme; });
+    var near=BANK.vocab.filter(function(x){ return x.id!==v.id && x.pos===v.pos && x.theme!==v.theme; });
+    near.sort(function(){ return rnd()-0.5; });
+    var out=[], used={}; used[v.w]=1;
+    same.concat(near).forEach(function(x){ if(out.length<3 && !used[x.w]){ used[x.w]=1; out.push(x.w); } });
+    var box=out.concat([v.w]);
+    for(var i=box.length-1;i>0;i--){ var j=Math.floor(rnd()*(i+1)); var t=box[i]; box[i]=box[j]; box[j]=t; }
+    return box;
+  }
+  BANK.vocab.forEach(function(v){
+    var ex=String(v.ex).split('____').join('____');
+    add('v1_'+v.id,'vocab','Part 1',v.w,null,'word',v.zh,v.theme+' · 例：'+v.ex.replace('____',v.w));
+    var o=vopts(v);
+    add('v2_'+v.id,'vocab','Part 2',ex,o,'mc',o.indexOf(v.w),'中文：'+v.zh.join('、'));
+  });
 })();
 
 /* ---------- 抽題 ---------- */
@@ -292,6 +323,29 @@ function pickN(arr,n,rnd,seen){
   }
   return out;
 }
+function pickVocab(n,rnd,seen,exclude){
+  var ex={}; (exclude||[]).forEach(function(id){ ex[id]=1; });
+  var themes=[], byT={};
+  BANK.vocab.forEach(function(v){
+    if(ex[v.id]) return;
+    if(!byT[v.theme]){ byT[v.theme]=[]; themes.push(v.theme); }
+    byT[v.theme].push(v);
+  });
+  if(!themes.length) return [];
+  var st=Math.floor(rnd()*themes.length);
+  themes=themes.slice(st).concat(themes.slice(0,st));
+  var out=[];
+  while(out.length<n){
+    var added=false;
+    for(var i=0;i<themes.length && out.length<n;i++){
+      var pool=byT[themes[i]]; if(!pool||!pool.length) continue;
+      pool.sort(function(a,b){ return ((seen[a.id]||0)-(seen[b.id]||0)) || (b.d-a.d) || (a.id<b.id?-1:1); });
+      out.push(pool.shift().id); added=true;
+    }
+    if(!added) break;
+  }
+  return out;
+}
 function drawPaper(seed){
   var rnd=mulberry32(seed), seen=loadSeen();
   var p={seed:seed,
@@ -309,11 +363,13 @@ function drawPaper(seed){
     sp2:pickOne(BANK.speaking.p2,rnd,seen).id,
     sp3:pickOne(BANK.speaking.p3,rnd,seen).id,
     sp4:pickOne(BANK.speaking.p4,rnd,seen).id};
+  p.v1=pickVocab(10,rnd,seen,[]);
+  p.v2=pickVocab(10,rnd,seen,p.v1);
   return p;
 }
 function bumpSeen(p){
   var s=loadSeen();
-  p.r1.concat(p.l1,p.l2).forEach(function(id){ s[id]=(s[id]||0)+1; });
+  p.r1.concat(p.l1,p.l2,p.v1||[],p.v2||[]).forEach(function(id){ s[id]=(s[id]||0)+1; });
   [p.r2,p.r3,p.r4,p.r5,p.r6,p.l3,p.l4,p.sp1,p.sp2,p.sp3,p.sp4].forEach(function(id){ s[id]=(s[id]||0)+1; });
   saveSeen(s);
 }
@@ -321,7 +377,7 @@ function findSet(k,id){ for(var i=0;i<BANK[k].length;i++){ if(BANK[k][i].id===id
 function findItem(k,id){ for(var i=0;i<BANK[k].length;i++){ if(BANK[k][i].id===id) return BANK[k][i]; } return null; }
 
 /* ---------- 狀態 ---------- */
-var S={seed:0,paper:null,answers:{},submitted:{reading:false,listening:false,speaking:false},startedAt:{},writing:{},sp:{p1:{},p2:'',p3:'',p4:{}},reveal:{reading:false,listening:false}};
+var S={seed:0,paper:null,answers:{},submitted:{reading:false,listening:false,speaking:false,vocab:false},startedAt:{},writing:{},sp:{p1:{},p2:'',p3:'',p4:{}},reveal:{reading:false,listening:false,vocab:false}};
 (function(){
   var raw=null; try{raw=JSON.parse(localStorage.getItem(STORE)||'null');}catch(e){}
   var seed=parseInt(localStorage.getItem(SEED_KEY)||'1',10)||1;
@@ -333,12 +389,12 @@ function newPaper(){
   var seed=parseInt(localStorage.getItem(SEED_KEY)||'1',10)+1;
   localStorage.setItem(SEED_KEY,String(seed));
   bumpSeen(S.paper);
-  S.paper=drawPaper(seed); S.answers={}; S.submitted={reading:false,listening:false,speaking:false}; S.sp={p1:{},p2:'',p3:'',p4:{}};
-  S.startedAt={}; S.reveal={reading:false,listening:false};
+  S.paper=drawPaper(seed); S.answers={}; S.submitted={reading:false,listening:false,speaking:false,vocab:false}; S.sp={p1:{},p2:'',p3:'',p4:{}};
+  S.startedAt={}; S.reveal={reading:false,listening:false,vocab:false};
   buildOrder();
   save();
 }
-var ORDER={reading:[],listening:[]};
+var ORDER={reading:[],listening:[],vocab:[]};
 function buildOrder(){
   var p=S.paper;
   ORDER.reading=p.r1.slice();
@@ -351,10 +407,11 @@ function buildOrder(){
   ORDER.listening=p.l1.concat(p.l2);
   findSet('l3',p.l3).items.forEach(function(_,i){ ORDER.listening.push(p.l3+'_'+i); });
   findSet('l4',p.l4).items.forEach(function(_,i){ ORDER.listening.push(p.l4+'_'+i); });
+  ORDER.vocab=(p.v1||[]).map(function(id){return 'v1_'+id;}).concat((p.v2||[]).map(function(id){return 'v2_'+id;}));
 }
 buildOrder();
 
-function norm(s){ return String(s||'').toLowerCase().trim().replace(/[\u2019']/g,"'").replace(/[.,!?;:"\u201c\u201d()]/g,'').replace(/\s+/g,' '); }
+function norm(s){ return String(s||'').toLowerCase().trim().replace(/[\u2019']/g,"'").replace(/[.,!?;:"\u201c\u201d()\u3002\uff0c\uff1b\uff1a\uff01\uff1f\u3001\u300a\u300b\uff08\uff09\uff0e\u00b7~\-\/]/g,'').replace(/\s+/g,''); }
 function letter(i){ return 'ABCDEFGH'[i]; }
 function checkVal(id,v){
   var Q=IDX[id]; if(!Q) return false;
@@ -426,6 +483,12 @@ function recordWriting(part,text){
 }
 function band(s,total,sec){
   var r=s/total;
+  if(sec==='vocab'){
+    if(r>=.9) return '很熟';
+    if(r>=.7) return '大致記住';
+    if(r>=.5) return '一半一半';
+    return '要再加强';
+  }
   if(sec==='listening'){
     if(r>=.92) return '160+ (B2 \u7a0b\u5ea6)';
     if(r>=.76) return '150\u2013159 (Pass)';
@@ -494,6 +557,7 @@ function qBlock(id,q,o){
 function qnOf(id){
   var i=ORDER.reading.indexOf(id); if(i>=0) return i+1;
   i=ORDER.listening.indexOf(id); if(i>=0) return i+1;
+  i=ORDER.vocab.indexOf(id); if(i>=0) return i+1;
   return '';
 }
 function feedback(id){
@@ -800,7 +864,7 @@ function historyView(){
   h+='</div>';
   return h;
 }
-function secName(s){ return s==='reading'?'Reading':s==='listening'?'Listening':s==='speaking'?'Speaking':s==='writing'?'Writing':s; }
+function secName(s){ return s==='reading'?'Reading':s==='listening'?'Listening':s==='speaking'?'Speaking':s==='writing'?'Writing':s==='vocab'?'單字':s; }
 function labelOf(a){ var n=secName(a.sec), p=a.part||''; if(!p) return n; return p.indexOf(n)===0? p : n+' · '+p; }
 function fmtDate(iso){ var d=new Date(iso);
   return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
@@ -895,6 +959,24 @@ function attemptView(){
   return h+'</div>';
 }
 
+function vocabView(){
+  var p=S.paper, h='';
+  h+='<div class="card"><h1>單字 <span class="tag">20 題</span></h1><p class="muted">Part 1 英翻中填空 10 題 · Part 2 例句選填 10 題 · 每回換題，主題平均，難字優先</p></div>';
+  h+='<div class="card">'+partHead('Part 1','10 questions','看英文單字，填中文意思。繁簡、空格、標點都不影響。');
+  (p.v1||[]).forEach(function(id,i){ var qid='v1_'+id, Q=IDX[qid]; if(!Q) return;
+    h+='<div class="q"><p class="qt"><span class="qn">'+(i+1)+'</span>'+esc(Q.q)+'</p>'+
+       '<input class="gap" data-q="'+qid+'" value="'+esc(S.answers[qid]||'')+'" placeholder="中文意思">'+
+       feedback(qid)+'</div>'; });
+  h+='</div>';
+  h+='<div class="card">'+partHead('Part 2','10 questions','選出正確的單字填入空格。');
+  (p.v2||[]).forEach(function(id){ var qid='v2_'+id, Q=IDX[qid]; if(!Q) return;
+    h+=qBlock(qid,Q.q,Q.opts); });
+  h+='</div>';
+  h+='<div class="card"><button class="btn" id="subV">交卷（單字）</button>'+
+     '<button class="btn ghost" id="rstV" style="margin-left:8px">重做</button></div>';
+  return h;
+}
+
 function homeView(){
   var log=loadLog().slice(0,3);
   var seen=loadSeen();
@@ -903,11 +985,13 @@ function homeView(){
         '<table><tr><th>Paper</th><th>Parts</th><th>\u984c\u6578</th><th>\u6642\u9593</th></tr>'+
         '<tr><td>Reading</td><td>6</td><td>32</td><td>45 min</td></tr>'+
         '<tr><td>Listening</td><td>4</td><td>25</td><td>~30 min</td></tr>'+
-        '<tr><td>Speaking</td><td>4</td><td>\u6253\u5b57\u7df4\u7fd2</td><td>~10 min</td></tr></table>'+
+        '<tr><td>Speaking</td><td>4</td><td>\u6253\u5b57\u7df4\u7fd2</td><td>~10 min</td></tr>'+
+        '<tr><td>\u55ae\u5b57</td><td>2</td><td>20</td><td>~10 min</td></tr></table>'+
         '<p class="muted">Writing \u5df2\u79fb\u5230\u53e6\u4e00\u9801\uff1a<a href="writing.html" style="color:#9fc0ff">writing.html</a></p>'+
         '<div class="row"><button class="btn" data-go="reading">\u958b\u59cb Reading</button>'+
         '<button class="btn ghost" data-go="listening">Listening</button>'+
-        '<button class="btn ghost" data-go="speaking">Speaking</button></div>'+
+        '<button class="btn ghost" data-go="speaking">Speaking</button>'+
+        '<button class="btn ghost" data-go="vocab">\u55ae\u5b57</button></div>'+
         '<div class="row"><a class="btn ghost" href="writing.html" style="text-decoration:none">Writing\uff08\u5beb\u4f5c\uff0c\u53e6\u4e00\u9801\uff09</a></div>'+
         '<div class="row"><button class="btn grey" id="newP">\u63db\u4e00\u4efd\u65b0\u984c\uff08\u62bd\u65b0\u7d44\u5408\uff09</button></div>'+
         '<p class="muted" id="pstat"></p></div>'+
@@ -947,12 +1031,13 @@ function render(){
   if(view==='home') app.innerHTML=homeView();
   else if(view==='reading') app.innerHTML=readingView();
   else if(view==='listening') app.innerHTML=listeningView();
+  else if(view==='vocab') app.innerHTML=vocabView();
   else if(view==='speaking') app.innerHTML=speakingView();
   else if(view==='history') app.innerHTML=historyView();
   else app.innerHTML=attemptView();
 
-  document.getElementById('tabs').innerHTML=['home','reading','listening','speaking','history'].map(function(v){
-    var label={home:'\u9996\u9801',reading:'Reading',listening:'Listening',speaking:'Speaking',history:'\u7d00\u9304'}[v];
+  document.getElementById('tabs').innerHTML=['home','reading','listening','speaking','vocab','history'].map(function(v){
+    var label={home:'\u9996\u9801',reading:'Reading',listening:'Listening',speaking:'Speaking',vocab:'\u55ae\u5b57',history:'\u7d00\u9304'}[v];
     return '<button data-go="'+v+'" class="'+(view===v?'on':'')+'">'+label+'</button>';
   }).join('')+'<a href="writing.html" style="flex:0 0 auto;background:transparent;border:1px dashed var(--line);color:#9fc0ff;border-radius:999px;padding:6px 13px;font-size:14px;text-decoration:none">Writing</a>';
 
@@ -979,6 +1064,25 @@ function render(){
       ORDER[sec].forEach(function(id){ delete S.answers[id]; });
       S.submitted[sec]=false; S.reveal[sec]=false; S.startedAt[sec]=Date.now(); save(); render();
     };
+  }
+  if(view==='vocab'){
+    if(!S.startedAt.vocab){ S.startedAt.vocab=Date.now(); save(); }
+    if(S.submitted.vocab){
+      var vbox=document.createElement('div'); vbox.id='scoreTop';
+      vbox.innerHTML=scoreBox('vocab')+
+        '<div class="row" style="margin:-6px 0 0"><button class="btn ghost" data-reveal="vocab">'+
+        (S.reveal.vocab?'\u96b1\u85cf\u7b54\u6848\u8207\u89e3\u6790':'\u986f\u793a\u7b54\u6848\u8207\u89e3\u6790')+'</button>'+
+        '<button class="btn" data-dlnow="vocab">\u4e0b\u8f09\u6aa2\u8a0e\u6a94\u6848</button>'+
+        '<button class="btn ghost" id="newAfter">\u63db\u4e00\u4efd\u65b0\u984c</button>'+
+        '<button class="btn ghost" data-go="history">\u770b\u6210\u7e3e\u7d00\u9304</button></div>';
+      app.insertBefore(vbox, app.firstChild.nextSibling);
+      var vna=document.getElementById('newAfter');
+      if(vna) vna.onclick=function(){ newPaper(); view='home'; render(); window.scrollTo(0,0); };
+    }
+    var vsb=document.getElementById('subV'); if(vsb) vsb.onclick=function(){ doSubmit('vocab'); };
+    var vrs=document.getElementById('rstV'); if(vrs) vrs.onclick=function(){
+      ORDER.vocab.forEach(function(id){ delete S.answers[id]; });
+      S.submitted.vocab=false; S.reveal.vocab=false; S.startedAt.vocab=Date.now(); save(); render(); };
   }
   if(view==='speaking'){
     document.querySelectorAll('textarea.sp').forEach(function(ta){
