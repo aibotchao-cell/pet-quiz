@@ -449,6 +449,18 @@ function toast(msg){
   t.textContent=msg; t.classList.add('on');
   setTimeout(function(){ t.classList.remove('on'); },2600);
 }
+
+function syncBacklog(){
+  try{
+    var log=loadLog(); if(!log.length) return;
+    var seen={}; try{ (localStorage.getItem('pet_synced')||'').split(',').forEach(function(x){ if(x) seen[x]=1; }); }catch(e){}
+    var tosend=[]; log.forEach(function(a){ if(a && a.id && !seen[a.id] && (a.ids||a.sec==='writing')) tosend.push(a); });
+    if(!tosend.length) return;
+    var ids=Object.keys(seen);
+    tosend.forEach(function(a){ pingRec(a); ids.push(String(a.id)); });
+    try{ localStorage.setItem('pet_synced', ids.slice(-500).join(',')); }catch(e){}
+  }catch(e){}
+}
 function pingRec(rec){
   try{
     var json=JSON.stringify(rec);
@@ -1072,6 +1084,7 @@ document.addEventListener('input',function(e){
   var t=e.target;
   if(t.classList&&t.classList.contains('gap')){ S.answers[t.getAttribute('data-q')]=t.value; save(); }
 });
+syncBacklog();
 render();
 </script>
 </body>
