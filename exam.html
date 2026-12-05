@@ -611,6 +611,44 @@ function labelOf(a){ var n=secName(a.sec), p=a.part||''; if(!p) return n; return
 function fmtDate(iso){ var d=new Date(iso);
   return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
 
+
+/* ---------- 下載檢討檔案 ---------- */
+function reviewFileName(a){
+  var d=new Date(a.ts), z=function(n){return (n<10?'0':'')+n;};
+  return 'PET檢討_'+a.sec+'_'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'.html';
+}
+function downloadReview(){
+  var a=ATT; if(!a){ toast('沒有可匯出的紀錄'); return; }
+  var app=document.getElementById('app'), box=app?app.cloneNode(true):null;
+  if(box){
+    box.querySelectorAll('.row').forEach(function(r){ r.remove(); });
+    box.querySelectorAll('button,a.btn').forEach(function(b){ b.remove(); });
+  }
+  var css='';
+  document.querySelectorAll('style').forEach(function(s){ css+=s.textContent+'\n'; });
+  var extra='body{background:#fff!important;color:#111!important;margin:0;padding:18px}'+
+    '.wrap{max-width:840px;margin:0 auto}'+
+    '.card{background:#fff!important;border:1px solid #d9d9d9!important;color:#111!important}'+
+    '.muted{color:#555!important}.transcript{background:#f7f7f7!important;color:#111!important}'+
+    '.fb.ok{background:#eaf7ee!important;color:#135c2a!important}'+
+    '.fb.bad{background:#fdecec!important;color:#8a1b1b!important}'+
+    '.key{color:#0a7a34!important}.q{border-color:#e0e0e0!important}'+
+    '.qn{background:#ececec!important;color:#222!important}'+
+    'details.src{border-color:#ddd!important}'+
+    '@media print{body{padding:0}.card{break-inside:avoid}.q{break-inside:avoid}}';
+  var title='PET 檢討 · '+labelOf(a);
+  var html='<!doctype html><html lang="zh-TW"><head><meta charset="utf-8">'+
+    '<meta name="viewport" content="width=device-width,initial-scale=1">'+
+    '<title>'+title+'</title><style>'+css+extra+'</style></head><body><div class="wrap">'+
+    (box?box.innerHTML:'')+'</div></body></html>';
+  var blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  var url=URL.createObjectURL(blob), el=document.createElement('a');
+  el.href=url; el.download=reviewFileName(a);
+  document.body.appendChild(el); el.click(); el.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); },5000);
+  toast('檢討檔案已下載，可用瀏覽器開啟或列印');
+}
+
 function attemptView(){
   var a=ATT;
   if(!a) return '<div class="card"><p>\u627e\u4e0d\u5230\u9019\u7b46\u7d00\u9304\u3002</p><button class="btn ghost" data-go="history">\u56de\u5217\u8868</button></div>';
@@ -623,7 +661,7 @@ function attemptView(){
     h+='<div class="score"><div><div class="big">'+a.words+'</div><div class="muted">words</div></div>'+
        '<div><b>'+(a.words<80?'\u504f\u77ed\uff08\u5b98\u65b9\u7d04 100 \u5b57\uff09':(a.words>120?'\u504f\u9577':'\u63a5\u8fd1 100 \u5b57'))+'</b></div></div>';
   }
-  h+='<div class="row"><button class="btn grey" data-go="history">\u56de\u5217\u8868</button><button class="btn grey" data-del="'+a.id+'">\u522a\u9664\u9019\u7b46</button></div></div>';
+  h+='<div class="row"><button class="btn grey" data-go="history">\u56de\u5217\u8868</button><button class="btn" id="dlrev">\u4e0b\u8f09\u6aa2\u8a0e\u6a94\u6848</button><button class="btn grey" data-del="'+a.id+'">\u522a\u9664\u9019\u7b46</button></div></div>';
 
   if(a.sec==='speaking'){
     var mm=a.marks||{};
@@ -796,6 +834,8 @@ function render(){
   if(view==='attempt'){
     var wo=document.getElementById('wonly');
     if(wo) wo.onclick=function(){ WONLY=!WONLY; render(); };
+    var dr=document.getElementById('dlrev');
+    if(dr) dr.onclick=downloadReview;
   }
   var sc=document.getElementById('scores');
   if(sc){

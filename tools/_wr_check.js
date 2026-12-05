@@ -76,8 +76,11 @@ function markEmail(t, task){
   l += ttr>=0.55?1.5:ttr>=0.42?1:0.5;
   var nb=countAny(t,B1); l += nb>=4?1.5:nb>=2?1:0.5;
   if(w>=85) l+=0.5;
-  var errs=[]; ERR.forEach(function(p){ if(lc(t).indexOf(p[0])>=0) errs.push(p[0].trim()); });
+  var errs=[]; if(/(^|[\s(])i([\s.,!?;:)]|$)/.test(String(t||''))) errs.push('i → I'); ERR.forEach(function(p){ var k=p[0].trim(); if(k!=='i' && lc(t).indexOf(p[0])>=0) errs.push(k); });
   l -= Math.min(2, errs.length*0.5);
+  if(w<95) c=Math.min(c,4);
+  if(!(/^\s*(hi|hello|dear|hey)/i.test(t) && /(see you|best wishes|write back|take care|bye|regards)/i.test(lc(t)))) ca=Math.min(ca,4);
+  if(w<100 || errs.length || ttr<0.5) l=Math.min(l,4);
   return finish(t,{c:c,ca:ca,o:o,l:l},errs,matched,missed,w);
 }
 
@@ -106,8 +109,10 @@ function markP2(t, task, kind){
   var uniq={}; (lc(t).match(/[a-z']+/g)||[]).forEach(function(x){ uniq[x]=1; });
   var ttr=Object.keys(uniq).length/Math.max(1,(lc(t).match(/[a-z']+/g)||[]).length);
   l += ttr>=0.55?1.5:ttr>=0.42?1:0.5;
-  var errs=[]; ERR.forEach(function(p){ if(lc(t).indexOf(p[0])>=0) errs.push(p[0].trim()); });
+  var errs=[]; if(/(^|[\s(])i([\s.,!?;:)]|$)/.test(String(t||''))) errs.push('i → I'); ERR.forEach(function(p){ var k=p[0].trim(); if(k!=='i' && lc(t).indexOf(p[0])>=0) errs.push(k); });
   l -= Math.min(2, errs.length*0.5);
+  if(w<90) c=Math.min(c,4);
+  if(w<100 || errs.length || ttr<0.5) l=Math.min(l,4);
   var r=finish(t,{c:c,ca:ca,o:o,l:l},errs,[],[],w);
   r.extra=extra;
   return r;
@@ -242,6 +247,38 @@ function historyView(){
   return h;
 }
 
+function reviewFileName(a){
+  var d=new Date(a.ts), z=function(n){return (n<10?'0':'')+n;};
+  return 'PET寫作檢討_'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'.html';
+}
+function downloadReview(){
+  var a=ATT; if(!a){ toast('沒有可匯出的紀錄'); return; }
+  var app=document.getElementById('app'), box=app?app.cloneNode(true):null;
+  if(box){
+    box.querySelectorAll('.row').forEach(function(r){ r.remove(); });
+    box.querySelectorAll('button,a.btn').forEach(function(b){ b.remove(); });
+  }
+  var css='';
+  document.querySelectorAll('style').forEach(function(s){ css+=s.textContent+'\\n'; });
+  var extra='body{background:#fff!important;color:#111!important;margin:0;padding:18px}'+
+    '.wrap{max-width:840px;margin:0 auto}'+
+    '.card{background:#fff!important;border:1px solid #d9d9d9!important;color:#111!important}'+
+    '.muted{color:#555!important}.transcript{background:#f7f7f7!important;color:#111!important}'+
+    '.mk{background:#fff!important;color:#111!important;border-color:#ddd!important}'+
+    '@media print{body{padding:0}.card{break-inside:avoid}}';
+  var title='PET 寫作檢討 · '+(a.part||'Writing');
+  var html='<!doctype html><html lang="zh-TW"><head><meta charset="utf-8">'+
+    '<meta name="viewport" content="width=device-width,initial-scale=1">'+
+    '<title>'+title+'</title><style>'+css+extra+'</style></head><body><div class="wrap">'+
+    (box?box.innerHTML:'')+'</div></body></html>';
+  var blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  var url=URL.createObjectURL(blob), el=document.createElement('a');
+  el.href=url; el.download=reviewFileName(a);
+  document.body.appendChild(el); el.click(); el.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); },5000);
+  toast('檢討檔案已下載，可用瀏覽器開啟或列印');
+}
+
 function attemptView(){
   var a=ATT;
   if(!a) return '<div class="card"><p>找不到紀錄。</p></div>';
@@ -249,7 +286,7 @@ function attemptView(){
         '<p class="muted">'+new Date(a.ts).toLocaleString('zh-TW')+' \u00b7 '+a.words+' words</p>';
   if(a.marks) h+=marksHtml(a.marks);
   h+='<div class="row"><button class="btn grey" data-go="history">回列表</button>'+
-     '<button class="btn grey" data-del="'+a.id+'">刪除這筆</button></div></div>';
+     '<button class="btn" id="dlrev">下載檢討檔案</button><button class="btn grey" data-del="'+a.id+'">刪除這筆</button></div></div>';
   h+='<div class="card"><h2>你寫的</h2><div class="transcript">'+paras(a.text||'（空白）')+'</div>';
   h+='<h3>範文</h3><div class="transcript">'+paras(a.sample||'')+'</div></div>';
   return h;
@@ -260,6 +297,7 @@ function render(){
   if(view==='paper') app.innerHTML=paperView();
   else if(view==='history') app.innerHTML=historyView();
   else app.innerHTML=attemptView();
+  var dr=document.getElementById('dlrev'); if(dr) dr.onclick=downloadReview;
 
   document.getElementById('tabs').innerHTML=
     '<a href="exam.html">模擬考</a>'+
