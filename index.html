@@ -877,10 +877,18 @@
     var examBtn = el("button","menu");
     examBtn.style.borderColor = "#4d8cff";
     examBtn.appendChild(el("div","t","全真模擬考"));
-    examBtn.appendChild(el("div","d","依官方格式：Reading 6 parts／32 題、Listening 4 parts／25 題、Writing 2 篇"));
+    examBtn.appendChild(el("div","d","依官方格式：Reading 6 parts／32 題、Listening 4 parts／25 題、Speaking 4 parts（打字批改）"));
     examBtn.appendChild(el("div","best","NEW — 正式考卷結構"));
     examBtn.addEventListener("click", function(){ location.href = "exam.html"; });
     app.appendChild(examBtn);
+
+    var wrBtn = el("button","menu");
+    wrBtn.style.borderColor = "#ffb74d";
+    wrBtn.appendChild(el("div","t","Writing 寫作題"));
+    wrBtn.appendChild(el("div","d","Part 1 email ＋ Part 2 文章／故事，照官方題本排版，批改後給 C／CA／O／L 分數"));
+    wrBtn.appendChild(el("div","best","獨立一頁 · 有紀錄"));
+    wrBtn.addEventListener("click", function(){ location.href = "writing.html"; });
+    app.appendChild(wrBtn);
 
     var lab = el("label","tog");
     var cb = document.createElement("input");
