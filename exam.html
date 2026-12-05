@@ -50,6 +50,8 @@ summary{cursor:pointer;color:var(--dim);font-size:13.5px}
 .q .opt.wa{background:rgba(248,113,113,.16);color:#fca5a5}
 details.src{margin:12px 0}
 details.src>summary{cursor:pointer;color:#9fc0ff;font-weight:700;font-size:14px;padding:4px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#1d2a3d;color:#cfe3ff;border:1px solid #33507a;border-radius:12px;padding:10px 16px;font-size:14px;opacity:0;transition:.25s;z-index:99;pointer-events:none}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .fb{font-size:13.5px;border-radius:10px;padding:9px 11px;margin:6px 0 8px;line-height:1.55}
 .fb.ok{background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.35)}
 .fb.bad{background:rgba(248,113,113,.10);border:1px solid rgba(248,113,113,.35)}
@@ -236,7 +238,9 @@ function recordAttempt(sec){
   ids.forEach(function(id){ var v=S.answers[id]; if(v!==undefined&&v!==null&&v!==''){ answers[id]=v; } if(checkVal(id,v)) score++; });
   var st=S.startedAt[sec];
   var rec={id:Date.now(),ts:new Date().toISOString(),sec:sec,score:score,total:ids.length,dur:st?Math.round((Date.now()-st)/1000):null,ids:ids,answers:answers,seed:S.paper.seed};
-  var log=loadLog(); log.unshift(rec); saveLog(log); return rec;
+  var log=loadLog(); log.unshift(rec); saveLog(log);
+  pingDone('writing',null,null,words+' \u5b57');
+  return rec;
 }
 function recordWriting(part,text){
   var words=(String(text||'').trim().match(/\S+/g)||[]).length;
@@ -261,6 +265,26 @@ function band(s,total,sec){
 
 /* ---------- 畫面 ---------- */
 var view='home', ATT=null, WONLY=false, timerId=null;
+var PING_TOPIC='pet-serina-7h3k9x';
+function toast(msg){
+  var t=document.getElementById('toast');
+  if(!t){ t=document.createElement('div'); t.id='toast'; document.body.appendChild(t); }
+  t.textContent=msg; t.classList.add('on');
+  setTimeout(function(){ t.classList.remove('on'); },2600);
+}
+function pingDone(sec,score,total,extra){
+  try{
+    var lab={reading:'Reading',listening:'Listening',writing:'Writing'}[sec]||sec;
+    var msg=(score!==null && score!==undefined && total)? (score+'/'+total+' \u00b7 '+extra+' \u5206') : (extra||'');
+    var payload={topic:PING_TOPIC,
+      title:'\u2705 PET '+lab+' \u5b8c\u6210',
+      message:msg+' \u00b7 \u8a66\u5377 #'+S.paper.seed,
+      tags:['books'], priority:3};
+    fetch('https://ntfy.sh/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+      .then(function(){ toast('\u5df2\u9001\u51fa\u901a\u77e5\uff1aPET '+lab); })
+      .catch(function(){});
+  }catch(e){}
+}
 function qBlock(id,q,o){
   var h='<div class="q" data-qb="'+id+'"><p class="qt"><span class="qn">'+qnOf(id)+'</span>'+esc(q)+'</p>';
   if(o){ o.forEach(function(t,i){
@@ -503,6 +527,9 @@ function scoreBox(sec){
 function doSubmit(sec){
   S.submitted[sec]=true; save();
   recordAttempt(sec);
+  var ids=ORDER[sec]||[], got=ids.filter(function(id){ return checkVal(id,S.answers[id]); }).length;
+  var mins=S.startedAt[sec]? Math.max(1,Math.round((Date.now()-S.startedAt[sec])/60000)) : 0;
+  pingDone(sec,got,ids.length,mins);
   render();
   var b=document.getElementById('scoreTop'); if(b) b.scrollIntoView({behavior:'smooth',block:'start'});
 }
