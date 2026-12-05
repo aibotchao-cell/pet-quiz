@@ -11,6 +11,8 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+VER_SNIPPET = "<script>(function(){try{var K='pet_ver';fetch('ver.txt?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=(v||'').trim();if(!v)return;if(location.search.indexOf('v=')>=0)return;if(sessionStorage.getItem(K)===v)return;sessionStorage.setItem(K,v);location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();</script>"
+
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
@@ -157,6 +159,10 @@ def main():
     data = json.dumps(bank, ensure_ascii=False, separators=(",", ":"))
     html = TEMPLATE.replace("/*__BANK__*/", "var BANK=" + data + ";")
     out = os.path.join(ROOT, "exam.html")
+    if "</body>" in html:
+        _i = html.rfind("</body>")
+        html = html[:_i] + VER_SNIPPET + html[_i:]
+
     with io.open(out, "w", encoding="utf-8") as f:
         f.write(html)
     n = {k: len(v) for k, v in bank.items() if isinstance(v, list)}
@@ -768,13 +774,14 @@ function historyView(){
       return '<div><b>'+k+'</b> \u5e73\u5747 '+Math.round(m*100)+'%</div>'; }).join(' \u00b7 ');
     if(avg) h+='<p class="muted">'+avg+'</p>';
     h+='<div class="row"><button class="btn ghost" id="expLog">\u532f\u51fa JSON</button><button class="btn grey" id="clrLog">\u6e05\u9664\u5168\u90e8</button></div>';
-    h+='<table><tr><th>\u6642\u9593</th><th>\u9805\u76ee</th><th>\u7d50\u679c</th><th>\u7528\u6642</th></tr>';
+    h+='<table><tr><th>\u6642\u9593</th><th>\u9805\u76ee</th><th>\u7d50\u679c</th><th>\u7528\u6642</th><th>\u6aa2\u8a0e</th></tr>';
     log.forEach(function(a){
       var res=a.score!=null? a.score+'/'+a.total : (a.marks? a.marks.total+'/20' : (a.words+' words'));
       if(a.sec==='speaking') res='\u53e3\u8aaa '+(a.marks?a.marks.total:0)+'/15';
       h+='<tr><td><a href="javascript:void 0" data-att="'+a.id+'" style="color:#9fc0ff;font-weight:700">'+fmtDate(a.ts)+'</a></td>'+
          '<td>'+esc(labelOf(a))+'</td><td><b>'+res+'</b></td>'+
-         '<td class="muted">'+(a.dur?Math.round(a.dur/60)+' \u5206':'\u2014')+'</td></tr>';
+         '<td class="muted">'+(a.dur?Math.round(a.dur/60)+' \u5206':'\u2014')+'</td>'+
+         '<td><a href="javascript:void 0" data-dl="'+a.id+'" style="color:#9fc0ff;font-weight:700">\u4e0b\u8f09</a></td></tr>';
     });
     h+='</table>';
   }
@@ -1029,6 +1036,10 @@ document.addEventListener('click',function(e){
   if(at){ var aid=Number(at.getAttribute('data-att'));
     var f=loadLog().filter(function(x){return x.id===aid;})[0];
     if(f){ ATT=f; WONLY=false; view='attempt'; render(); window.scrollTo(0,0); } return; }
+  var ddl=e.target.closest('[data-dl]');
+  if(ddl){ var lid=Number(ddl.getAttribute('data-dl'));
+    var lr=loadLog().filter(function(x){return x.id===lid;})[0];
+    if(lr){ ATT=lr; WONLY=false; view='attempt'; render(); setTimeout(downloadReview,80); } return; }
   var dl=e.target.closest('[data-del]');
   if(dl){ if(confirm('\u522a\u9664\u9019\u7b46\u7d00\u9304\uff1f')){ var did=Number(dl.getAttribute('data-del'));
       saveLog(loadLog().filter(function(x){return x.id!==did;})); ATT=null; view='history'; render(); } return; }

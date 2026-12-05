@@ -13,6 +13,8 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+VER_SNIPPET = "<script>(function(){try{var K='pet_ver';fetch('ver.txt?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=(v||'').trim();if(!v)return;if(location.search.indexOf('v=')>=0)return;if(sessionStorage.getItem(K)===v)return;sessionStorage.setItem(K,v);location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();</script>"
+
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
@@ -52,6 +54,10 @@ def main():
                        "checks": CHECKS}, ensure_ascii=False, separators=(",", ":"))
     html = TEMPLATE.replace("/*__BANK__*/", "var BANKW=" + data + ";")
     out = os.path.join(ROOT, "writing.html")
+    if "</body>" in html:
+        _i = html.rfind("</body>")
+        html = html[:_i] + VER_SNIPPET + html[_i:]
+
     with io.open(out, "w", encoding="utf-8") as f:
         f.write(html)
     print("wrote", out, len(html), "chars")

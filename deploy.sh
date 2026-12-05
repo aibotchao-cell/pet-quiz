@@ -7,6 +7,8 @@ export PATH="/c/Users/YO/bin/gh/bin:$PATH"
 export GH_TOKEN=$(cat ~/.github_token | tr -d '\r\n')
 
 cd "$DEST"
+# 版本戳記：頁面會比對 ver.txt，確保手機不會停在舊版
+date +%Y%m%d%H%M%S > ver.txt
 git add -A
 if git diff --cached --quiet; then
   echo "(沒有任何變更)"
