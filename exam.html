@@ -44,6 +44,12 @@ audio{width:100%;margin:2px 0 10px}
 details{margin-top:8px}
 summary{cursor:pointer;color:var(--dim);font-size:13.5px}
 .transcript{background:#11141c;border-radius:10px;padding:10px 12px;font-size:13.5px;color:#c3cad9;margin-top:8px;white-space:pre-wrap}
+.q .opts{margin:4px 0 6px}
+.q .opt{font-size:13.5px;padding:3px 9px;border-radius:7px;color:#aab2c4}
+.q .opt.ca{background:rgba(52,211,153,.14);color:#6ee7b7;font-weight:700}
+.q .opt.wa{background:rgba(248,113,113,.16);color:#fca5a5}
+details.src{margin:12px 0}
+details.src>summary{cursor:pointer;color:#9fc0ff;font-weight:700;font-size:14px;padding:4px 0}
 .fb{font-size:13.5px;border-radius:10px;padding:9px 11px;margin:6px 0 8px;line-height:1.55}
 .fb.ok{background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.35)}
 .fb.bad{background:rgba(248,113,113,.10);border:1px solid rgba(248,113,113,.35)}
@@ -194,6 +200,32 @@ function keyText(id){
 }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function paras(s){ return esc(s).split('\n\n').map(function(p){ return '<p>'+p.replace(/\n/g,'<br>')+'</p>'; }).join(''); }
+
+function setIdOf(id){ var i=id.indexOf('_'); return i>0? id.slice(0,i) : id; }
+function scriptHtml(sc){ return '<p>'+sc.map(function(x){ return '<b>'+esc(x[0])+':</b> '+esc(x[1]); }).join('<br>')+'</p>'; }
+function findSrc(sid){
+  var i,s;
+  for(i=0;i<BANK.r1.length;i++){ if(BANK.r1[i].id===sid) return {label:'Part 1 \u00b7 \u77ed\u8a0a\u606f',html:paras(BANK.r1[i].notice||'')}; }
+  for(i=0;i<BANK.r2.length;i++){ s=BANK.r2[i]; if(s.id===sid) return {label:'Part 2 \u00b7 \u914d\u5c0d',html:paras(s.title||'')+'<p><b>People</b></p>'+s.people.map(function(x){return '<p>'+esc(x.name)+' \u2014 '+esc(x.desc)+'</p>';}).join('')+'<p><b>Options</b></p>'+s.options.map(function(o){return '<p>'+esc(o.k)+'. '+esc(o.txt)+'</p>';}).join('')}; }
+  for(i=0;i<BANK.r3.length;i++){ s=BANK.r3[i]; if(s.id===sid) return {label:'Part 3 \u00b7 '+(s.title||''),html:paras((s.title?s.title+'\n\n':'')+s.passage)}; }
+  for(i=0;i<BANK.r4.length;i++){ s=BANK.r4[i]; if(s.id===sid) return {label:'Part 4 \u00b7 '+(s.title||''),html:paras((s.title?s.title+'\n\n':'')+s.passage)+'<p><b>Sentences</b></p>'+s.sentences.map(function(o){return '<p>'+esc(o.k)+'. '+esc(o.txt)+'</p>';}).join('')}; }
+  for(i=0;i<BANK.r5.length;i++){ s=BANK.r5[i]; if(s.id===sid) return {label:'Part 5 \u00b7 '+(s.title||''),html:paras((s.title?s.title+'\n\n':'')+s.passage)}; }
+  for(i=0;i<BANK.r6.length;i++){ s=BANK.r6[i]; if(s.id===sid) return {label:'Part 6 \u00b7 '+(s.title||''),html:paras((s.title?s.title+'\n\n':'')+s.passage)}; }
+  for(i=0;i<BANK.l1.length;i++){ s=BANK.l1[i]; if(s.id===sid) return {label:'Part 1 \u00b7 \u9010\u5b57\u7a3f',html:scriptHtml(s.script)}; }
+  for(i=0;i<BANK.l2.length;i++){ s=BANK.l2[i]; if(s.id===sid) return {label:'Part 2 \u00b7 \u9010\u5b57\u7a3f',html:scriptHtml(s.script)}; }
+  for(i=0;i<BANK.l3.length;i++){ s=BANK.l3[i]; if(s.id===sid) return {label:'Part 3 \u00b7 \u9010\u5b57\u7a3f',html:scriptHtml(s.script)+paras(s.passage||'')}; }
+  for(i=0;i<BANK.l4.length;i++){ s=BANK.l4[i]; if(s.id===sid) return {label:'Part 4 \u00b7 \u9010\u5b57\u7a3f',html:scriptHtml(s.script)}; }
+  return null;
+}
+function optsHtml(id,v){
+  var Q=IDX[id]; if(!Q||!Q.opts) return '';
+  if(Q.kind==='word') return '<div class="opts"><span class="muted">\u63a5\u53d7\u7b54\u6848\uff1a'+esc(Q.ans.join(' / '))+'</span></div>';
+  if(Q.kind!=='mc') return '';
+  return '<div class="opts">'+Q.opts.map(function(o,i){
+    var cls=(i===Q.ans)?' ca':(Number(v)===i?' wa':'');
+    return '<div class="opt'+cls+'">'+esc(letter(i))+'. '+esc(o)+'</div>'; }).join('')+'</div>';
+}
+
 
 /* ---------- 作答紀錄 ---------- */
 var LOGKEY='pet_exam_log_v2';
@@ -426,13 +458,17 @@ function attemptView(){
   }
 
   var ids=a.ids||[], wrong=ids.filter(function(id){ return !checkVal(id,a.answers[id]); }).length;
+  var seenS={}, srcH='';
+  ids.forEach(function(id,ix){ var sid=setIdOf(id); if(seenS[sid]) return; seenS[sid]=1; var sx=findSrc(sid); if(sx && sid.indexOf('_')<0) sx.label=sx.label+' · Q'+(ix+1);
+    if(sx) srcH+='<details class="src" open><summary>'+esc(sx.label)+'</summary><div class="transcript">'+sx.html+'</div></details>'; });
+  if(srcH) h+='<div class="card"><h2>\u539f\u6587\u8207\u984c\u76ee</h2><p class="muted">\u6aa2\u8a0e\u6642\u53ef\u4ee5\u76f4\u63a5\u5c0d\u7167\u539f\u6587\uff1b\u9ede\u6a19\u984c\u53ef\u6536\u8d77\u3002</p>'+srcH+'</div>';
   h+='<div class="card"><h2>\u9010\u984c\u6aa2\u8a0e</h2><p class="muted">\u7b54\u5c0d '+(ids.length-wrong)+' \u984c\u3001\u7b54\u932f '+wrong+' \u984c\uff08\u542b\u672a\u4f5c\u7b54\uff09\u3002</p>'+
      '<div class="row"><button class="btn ghost" id="wonly">'+(WONLY?'\u770b\u5168\u90e8\u984c\u76ee':'\u53ea\u770b\u932f\u7684')+'</button></div>';
   ids.forEach(function(id,i){
     var Q=IDX[id]; if(!Q) return;
     var ok=checkVal(id,a.answers[id]);
     if(WONLY&&ok) return;
-    h+='<div class="q"><p class="qt"><span class="qn">'+(i+1)+'</span>'+esc(Q.q)+'</p>'+
+    h+='<div class="q"><p class="qt"><span class="qn">'+(i+1)+'</span>'+esc(Q.q)+'</p>'+optsHtml(id,a.answers[id])+
        '<div class="fb '+(ok?'ok':'bad')+'">'+(ok?'\u2714 \u4f60\u7684\u7b54\u6848\uff1a'+esc(ansText(id,a.answers[id]))
          :'\u2718 \u4f60\u7684\u7b54\u6848\uff1a'+esc(ansText(id,a.answers[id]))+'<br>\u6b63\u89e3\uff1a<span class="key">'+esc(keyText(id))+'</span>')+
        '<br>'+esc(Q.why)+'</div></div>';
