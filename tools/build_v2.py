@@ -445,8 +445,8 @@ function toast(msg){
 }
 function pingDone(sec,score,total,extra){
   try{
-    var lab={reading:'Reading',listening:'Listening',writing:'Writing'}[sec]||sec;
-    var msg=(score!==null && score!==undefined && total)? (score+'/'+total+' \u00b7 '+extra+' \u5206') : (extra||'');
+    var lab={reading:'Reading',listening:'Listening',writing:'Writing',speaking:'Speaking'}[sec]||sec;
+    var msg=(score!==null && score!==undefined && total)? (score+'/'+total+(extra?' · '+extra:'')) : (extra||'');
     var payload={topic:PING_TOPIC,
       title:'\u2705 PET '+lab+' \u5b8c\u6210',
       message:msg+' \u00b7 \u8a66\u5377 #'+S.paper.seed,
