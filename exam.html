@@ -245,7 +245,7 @@ function recordWriting(part,text){
   var words=(String(text||'').trim().match(/\S+/g)||[]).length;
   var rec={id:Date.now(),ts:new Date().toISOString(),sec:'writing',part:part,words:words,text:text,score:null,total:null,seed:S.paper.seed};
   var log=loadLog(); log.unshift(rec); saveLog(log);
-  pingDone('writing',null,null,words+' \\u5b57');
+  pingDone('writing',null,null,words+' 字');
   return rec;
 }
 function band(s,total,sec){
