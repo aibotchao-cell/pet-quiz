@@ -574,7 +574,7 @@ function readingView(){
 
 function listeningView(){
   var p=S.paper,h='';
-  h+='<div class="card"><h1>Listening</h1><p class="muted">4 parts \u00b7 25 questions \u00b7 about 30 minutes \u00b7 \u6bcf\u6bb5\u53ef\u91cd\u807d</p></div>';
+  h+='<div class="card"><h1>Listening</h1><p class="muted">4 parts \u00b7 25 questions \u00b7 about 30 minutes \u00b7 \u6bcf\u6bb5\u81ea\u52d5\u64ad\u5169\u6b21\uff08\u6b63\u5f0f\u8003\u4e5f\u662f\uff09</p></div>';
   h+='<div class="card">'+partHead('Part 1','7 questions','For each question, choose the correct picture. (This site describes the three pictures in words.)');
   p.l1.forEach(function(id){ var g=findItem('l1',id);
     h+='<div class="q"><p class="qt"><span class="qn">'+qnOf(id)+'</span>'+esc(g.q)+'</p>'+
@@ -1085,6 +1085,21 @@ document.addEventListener('input',function(e){
   if(t.classList&&t.classList.contains('gap')){ S.answers[t.getAttribute('data-q')]=t.value; save(); }
 });
 syncBacklog();
+/* 正式考：每段聲帶聽兩次 */
+document.addEventListener('ended',function(e){
+  var a=e.target;
+  if(!a||a.tagName!=='AUDIO') return;
+  var n=parseInt(a.getAttribute('data-play')||'0',10);
+  if(n>=1) return;
+  a.setAttribute('data-play','1');
+  var tip=document.createElement('div');
+  tip.className='muted';
+  tip.textContent='第 1 次播完 — 4 秒後再播一次（正式考每段都聽兩次）';
+  if(a.parentNode) a.parentNode.insertBefore(tip,a.nextSibling);
+  setTimeout(function(){ if(tip.parentNode) tip.remove(); },4600);
+  setTimeout(function(){ try{ a.currentTime=0; a.play(); }catch(err){} },4000);
+},true);
+
 render();
 </script>
 </body>
