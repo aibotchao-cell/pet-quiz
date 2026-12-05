@@ -952,6 +952,7 @@ function render(){
       box.innerHTML=scoreBox(sec)+
         '<div class="row" style="margin:-6px 0 0"><button class="btn ghost" data-reveal="'+sec+'">'+
         (S.reveal[sec]?'\u96b1\u85cf\u7b54\u6848\u8207\u89e3\u6790':'\u986f\u793a\u7b54\u6848\u8207\u89e3\u6790')+'</button>'+
+        '<button class="btn" data-dlnow="'+sec+'">\u4e0b\u8f09\u6aa2\u8a0e\u6a94\u6848</button>'+
         '<button class="btn ghost" id="newAfter">\u63db\u4e00\u4efd\u65b0\u984c</button>'+
         '<button class="btn ghost" data-go="history">\u770b\u6210\u7e3e\u7d00\u9304</button></div>'+
         '<p class="muted" style="margin:6px 0 0">\u2713 \u5df2\u5b58\u9032\u4f5c\u7b54\u7d00\u9304\u3002\u7b54\u6848\u9810\u8a2d\u96b1\u85cf\uff0c\u8981\u5c0d\u7b54\u6848\u518d\u6309\u4e0a\u9762\u90a3\u9846\u3002</p>';
@@ -1030,6 +1031,16 @@ function render(){
 document.addEventListener('click',function(e){
   var go=e.target.closest('[data-go]');
   if(go){ view=go.getAttribute('data-go'); if(view!=='attempt') ATT=null; WONLY=false; render(); window.scrollTo(0,0); return; }
+  var dnow=e.target.closest('[data-dlnow]');
+  if(dnow){ var dsn=dnow.getAttribute('data-dlnow');
+    S.reveal[dsn]=true; save(); render();
+    var dids=(ORDER[dsn]||[]).slice(), dans={}, dsc=0;
+    dids.forEach(function(id){ var v=S.answers[id]; if(v!==undefined&&v!==null&&v!==''){ dans[id]=v; } if(checkVal(id,v)) dsc++; });
+    var dst=S.startedAt[dsn];
+    ATT={id:Date.now(),ts:new Date().toISOString(),sec:dsn,score:dsc,total:dids.length,
+         dur:dst?Math.round((Date.now()-dst)/1000):null,ids:dids,answers:dans,seed:S.paper.seed};
+    setTimeout(downloadReview,60);
+    return; }
   var rv=e.target.closest('[data-reveal]');
   if(rv){ var s2=rv.getAttribute('data-reveal'); S.reveal[s2]=!S.reveal[s2]; render(); return; }
   var at=e.target.closest('[data-att]');
