@@ -207,6 +207,7 @@ var DATA = __DATA__;
 var RD = DATA.reading, LS = DATA.listening, WR = DATA.writing;
 var STORE = 'pet_exam_v1';
 var S = {answers:{}, submitted:{reading:false, listening:false}, started:{}};
+var REVEAL = {reading:false, listening:false};   /* 交卷後要不要顯示答案，預設 false */
 try{ var saved = JSON.parse(localStorage.getItem(STORE)||'{}'); if(saved.answers)S.answers=saved.answers;
      if(saved.submitted)S.submitted=saved.submitted; if(saved.writing)S.writing=saved.writing; }catch(e){}
 
@@ -323,7 +324,8 @@ function opts(id, list, ansIdx, multi){
   return h;
 }
 function feedback(id){
-  if(!S.submitted.reading && !S.submitted.listening) return '';
+  var sec = String(id).charAt(0)==='r' ? 'reading' : 'listening';
+  if(!S.submitted[sec] || !REVEAL[sec]) return '';  /* 交卷後預設不顯示答案，要自己按「顯示答案」 */
   var k=KEY[id]; if(!k) return '';
   var ok=isRight(id);
   var keyTxt = k.kind==='word' ? k.ans[0] : (k.kind==='mc' ? letter(k.ans) : letter(k.ans));
@@ -638,7 +640,11 @@ function render(){
     if(!S.startedAt[sec]){ S.startedAt[sec]=Date.now(); save(); }
     if(S.submitted[sec]){
       var box=document.createElement('div'); box.id='scoreTop';
-      box.innerHTML=scoreBox(sec)+'<p class="muted" style="margin:6px 0 0">✓ 已存進作答紀錄，關掉網頁也查得到。</p>';
+      box.innerHTML = scoreBox(sec)
+        + '<div class="row" style="margin:-4px 0 10px">'
+        + '<button class="btn ghost" data-reveal="'+sec+'">'+(REVEAL[sec]?'隱藏答案與解析':'顯示答案與解析')+'</button>'
+        + '<button class="btn ghost" data-go="history">看成績紀錄</button></div>'
+        + '<p class="muted" style="margin:0 0 14px">✓ 已存進作答紀錄。答案預設不顯示，要對答案再按上面那顆。</p>';
       app.insertBefore(box, app.firstChild.nextSibling);
     }
     var btn=document.getElementById(sec==='reading'?'subR':'subL');
@@ -646,7 +652,7 @@ function render(){
     var rst=document.getElementById(sec==='reading'?'rstR':'rstL');
     if(rst) rst.onclick=function(){
       ORDER[sec].forEach(function(id){ delete S.answers[id]; });
-      S.submitted[sec]=false; S.startedAt[sec]=Date.now(); save(); render();
+      S.submitted[sec]=false; REVEAL[sec]=false; S.startedAt[sec]=Date.now(); save(); render();
     };
   }
   if(view==='reading') startTimer();
@@ -679,6 +685,8 @@ function render(){
 document.addEventListener('click', function(e){
   var go=e.target.closest('[data-go]');
   if(go){ view=go.getAttribute('data-go'); if(view!=='attempt') ATT=null; WONLY=false; render(); window.scrollTo(0,0); return; }
+  var rv=e.target.closest('[data-reveal]');
+  if(rv){ var s2=rv.getAttribute('data-reveal'); REVEAL[s2]=!REVEAL[s2]; render(); return; }
   var at=e.target.closest('[data-att]');
   if(at){
     var aid=Number(at.getAttribute('data-att'));
